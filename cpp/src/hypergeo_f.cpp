@@ -1408,8 +1408,23 @@ Result hypergeo_2F1_naive(Complex a, Complex b, Complex c, Complex z){
 			break;
 
 		default:
-			// printf("(HYPERGEO_F) ERROR: Argument test failed.\n");
+			// No representation passed the stability test. The test samples the term
+			// ratio at n = 20, which for large |a| and |b| (e.g., the l ~ 50 static
+			// Teukolsky solutions) still lies on the rising side of the terms, so it
+			// rejects series that converge. Falling through here used to return 0 with
+			// an accuracy of DBL_EPSILON, which callers accepted as a valid value. Sum a
+			// convergent series instead: hypergeo_2F1_series sets its own error from the
+			// largest partial sum, so cancellation still shows up in the precision.
 			testNum = 0;
+			if(abs(z) < 1.){
+				solution_hypergeo_2F1 sol = solution_hypergeo_2F1_default;
+				hypergeo_2F1_w1_z(&sol, a, b, c, z);
+				f21 = Result(sol.val, sol.val*sol.err);
+			}else if(abs(z/(z - 1.)) < 1.){
+				solution_hypergeo_2F1 sol = solution_hypergeo_2F1_default;
+				hypergeo_2F1_w1_zoverzm1_1(&sol, a, b, c, z);
+				f21 = Result(sol.val, sol.val*sol.err);
+			}
 	}
 
 	return f21;

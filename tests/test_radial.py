@@ -171,3 +171,27 @@ def test_interpolated_radial_teukolsky_mst_deprecation_warning(monkeypatch):
     with pytest.warns(FutureWarning, match='"MST" solution method is deprecated') as record:
         InterpolatedRadialTeukolsky(-2, 2, 2, 0.5, 0.1, 3., 10., method="MST")
     assert record[0].filename == __file__
+
+def test_hypergeo_2F1_large_parameter_series():
+    # For large a and b, every stability test in hypergeo_2F1 rejected the convergent
+    # direct series (the term ratio sampled at n = 20 still exceeds 1), and the fallback
+    # returned 0 with a machine-epsilon accuracy. Reference from the direct series
+    # summed with 120-digit decimals.
+    assert np.isclose(pybhpt.radial.hypergeo_2F1(57, 59, 113, 0.5), 171318209.16249038638707, rtol=1e-13, atol=0)
+
+# Static (omega = 0) Up solutions for a = 0, s = -2, m = 0 at r = 4, from the closed form
+# (r - 2)^2 r^(-l-1) 2F1(l + 1, l + 3; 2l + 2; 2/r) and its analytic derivative, summed with
+# 120-digit decimals. The derivative calls 2F1(l + 2, l + 4; 2l + 3; 1/2), which returned 0
+# for l >= 51 and made dR/dr wrong by ~30%. That broke the m = 0 Hertz modes, and with them
+# the even-l redshift modes, for circular orbits with p < 6 at l >~ 50.
+test_data_static_up = [
+    (50, 1.65938292965792907e-23, -2.86966271570336858e-22),
+    (55, 7.89323369534927442e-26, -1.50454334051041780e-24),
+]
+
+@pytest.mark.parametrize("l, R_ref, Rp_ref", test_data_static_up)
+def test_radial_teukolsky_static_up_high_l(l, R_ref, Rp_ref):
+    Rt = RadialTeukolsky(-2, l, 0, 0., 0., np.array([4.]))
+    Rt.solve()
+    assert np.isclose(Rt.radialsolutions('Up')[0], R_ref, rtol=1e-12, atol=0)
+    assert np.isclose(Rt.radialderivatives('Up')[0], Rp_ref, rtol=1e-12, atol=0)
